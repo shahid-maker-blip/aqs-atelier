@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#282725"><meta name="description" content="AQS Atelier — thoughtfully selected clothing, made for your moments.">
+<title>AQS Atelier | Boutique Clothing</title>
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="announcement">A little elegance, delivered to your doorstep · Free delivery on orders above Rs. 10,000</div>
+<header class="header">
+  <button class="menu-btn" id="menuBtn" aria-label="Open menu">☰</button>
+  <a class="brand" href="#"><img src="/assets/aqs-atelier-logo.png" alt="AQS Atelier logo"><span>AQS <b>Atelier</b></span></a>
+  <nav id="nav"><a href="#shop">Shop</a><a href="#shop" data-category="Ready to Wear">Ready to Wear</a><a href="#shop" data-category="Formal">Formal</a><a href="#about">Our Story</a></nav>
+  <div class="header-actions"><button id="accountBtn" title="Account">♙ <span>Account</span></button><button id="cartBtn" title="Shopping bag">♧ <span>Bag</span><i id="cartCount">0</i></button></div>
+</header>
+<main>
+<section class="hero">
+  <div class="hero-copy"><p class="eyebrow">THE AQS ATELIER EDIT</p><h1>Elegance in<br><em>every detail.</em></h1><p>Thoughtfully chosen pieces for the moments that make you, you.</p><a class="btn btn-dark" href="#shop">Explore the collection <span>↗</span></a></div>
+  <div class="hero-art"><div class="hero-orbit"></div><div class="hero-seal"><img src="/assets/aqs-atelier-logo.png" alt="AQS Atelier"></div><span class="hero-note">TIMELESS · FEMININE · REFINED</span></div>
+</section>
+<section class="trust-row"><span>✧ Carefully selected styles</span><span>✧ Easy ordering</span><span>✧ Boutique service</span><span>✧ Delivery across Pakistan</span></section>
+<section class="shop-section" id="shop">
+ <div class="section-heading"><div><p class="eyebrow">FIND YOUR NEXT FAVOURITE</p><h2>The collection</h2></div><p>Pieces to wear, love and return to.</p></div>
+ <div class="toolbar"><div class="filters" id="filters"><button class="filter active" data-cat="">All pieces</button><button class="filter" data-cat="Ready to Wear">Ready to Wear</button><button class="filter" data-cat="Pret">Pret</button><button class="filter" data-cat="Formal">Formal</button></div><input id="search" placeholder="Search pieces..." aria-label="Search products"></div>
+ <div id="products" class="product-grid"><div class="loading">Curating the collection...</div></div>
+</section>
+<section class="story" id="about"><div class="story-mark">AQS</div><div><p class="eyebrow">A NOTE FROM THE ATELIER</p><h2>Style that feels<br><em>like you.</em></h2><p>AQS Atelier is a boutique space for considered clothing and thoughtful details. Discover pieces selected to bring a little confidence and beauty to everyday dressing.</p></div></section>
+<section class="newsletter"><p class="eyebrow">LET'S KEEP IN TOUCH</p><h2>A little note from us?</h2><p>Follow our latest arrivals and boutique updates.</p><a class="btn btn-outline" href="https://instagram.com/" target="_blank" rel="noreferrer">Follow our updates ↗</a></section>
+</main>
+<footer><a class="footer-brand" href="#"><img src="/assets/aqs-atelier-logo.png" alt=""> AQS Atelier</a><p>Thoughtfully selected. Beautifully yours.</p><div><a href="mailto:hello@aqsatelier.com">Contact</a><a href="#shop">Shop</a><a href="#about">Our story</a></div><small>© <span id="year"></span> AQS Atelier. All rights reserved.</small></footer>
+
+<div class="overlay" id="overlay"></div>
+<aside class="drawer" id="cartDrawer"><div class="drawer-head"><h3>Your bag</h3><button class="close" data-close>×</button></div><div id="cartItems"></div><div class="cart-bottom"><div class="total-line"><span>Subtotal</span><b id="cartSubtotal">Rs. 0</b></div><button class="btn btn-dark full" id="checkoutBtn">Continue to checkout</button></div></aside>
+<aside class="drawer" id="accountDrawer"><div class="drawer-head"><h3 id="accountTitle">Your account</h3><button class="close" data-close>×</button></div><div id="accountContent"></div></aside>
+<div class="modal-wrap" id="modalWrap"><div class="modal" id="modal"><button class="close modal-close" data-close>×</button><div id="modalContent"></div></div></div>
+<div class="toast" id="toast"></div>
+<script src="/config.js"></script>
+<script src="/app.js"></script>
+</body></html>
