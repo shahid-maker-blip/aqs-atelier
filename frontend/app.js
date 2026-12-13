@@ -14,7 +14,19 @@ async function api(path, options={}) {
   if(!r.ok) throw new Error(data.detail || "Something went wrong.");
   return data;
 }
-function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2600)}
+function toast(msg,ms){const t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove("show"),ms||Math.max(2600,msg.length*60))}
+// Shrink photos in the browser so uploads stay small (hosting limit ~4.5 MB per request) and pages load fast.
+async function compressImage(file,maxSide=1600,quality=0.85){
+ try{
+  const bmp=await createImageBitmap(file);
+  const scale=Math.min(1,maxSide/Math.max(bmp.width,bmp.height));
+  const c=document.createElement("canvas");c.width=Math.round(bmp.width*scale);c.height=Math.round(bmp.height*scale);
+  const ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(bmp,0,0,c.width,c.height);
+  const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",quality));
+  if(!blob) return file;
+  return new File([blob],file.name.replace(/\.[^.]+$/,"")+".jpg",{type:"image/jpeg"});
+ }catch(e){return file}
+}
 function saveCart(){localStorage.setItem("aqs_cart",JSON.stringify(cart));$("#cartCount").textContent=cart.reduce((n,x)=>n+x.quantity,0)}
 function showDrawer(id){$("#overlay").classList.add("show");$(id).classList.add("open")}
 function closeAll(){$("#overlay").classList.remove("show");document.querySelectorAll(".drawer").forEach(x=>x.classList.remove("open"));$("#modalWrap").classList.remove("show")}
@@ -71,7 +83,7 @@ function renderAccount(){
 }
 function authForm(mode){
  $("#authFields").innerHTML=`<h2>${mode==="login"?"Welcome back":"Create your account"}</h2><form id="authForm">${mode==="register"?'<div class="field"><label>Full name</label><input name="name" required></div>':""}<div class="field"><label>Email address</label><input name="email" type="email" required></div>${mode==="register"?'<div class="field"><label>Phone number</label><input name="phone"></div>':""}<div class="field"><label>Password</label><input name="password" type="password" minlength="8" required></div><button class="btn btn-dark full">${mode==="login"?"Log in":"Create account"}</button><p class="form-note">Your account helps you review orders and manage your details.</p></form>`;
- $("#authForm").onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));try{const r=await api("/auth/"+mode,{method:"POST",body:JSON.stringify(d)});token=r.token;user=r.user;localStorage.setItem("aqs_token",token);localStorage.setItem("aqs_user",JSON.stringify(user));renderAccount();toast("You're signed in.")}catch(err){toast(err.message)}};
+ $("#authForm").onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));try{const r=await api("/auth/"+mode,{method:"POST",body:JSON.stringify(d)});token=r.token;user=r.user;localStorage.setItem("aqs_token",token);localStorage.setItem("aqs_user",JSON.stringify(user));renderAccount();toast("You're signed in.")}catch(err){toast("Could not save: "+err.message,8000)}};
 }
 function logout(){token="";user=null;localStorage.removeItem("aqs_token");localStorage.removeItem("aqs_user");renderAccount();toast("You have logged out.")}
 function profileForm(){
@@ -114,15 +126,17 @@ async function productForm(id){
  <div class="field"><label>Price (PKR)</label><input name="price" type="number" min="0" step="1" required value="${p?.price??""}"></div><div class="field"><label>Sale price (optional)</label><input name="sale_price" type="number" min="0" value="${p?.sale_price??""}"></div>
  <div class="field"><label>Sizes (comma separated)</label><input name="sizes" value="${esc((p?.sizes||[]).join(", "))}" placeholder="S, M, L, XL"></div><div class="field"><label>Colours (comma separated)</label><input name="colors" value="${esc((p?.colors||[]).join(", "))}" placeholder="Black, Ivory"></div>
  <div class="field"><label>Stock quantity</label><input name="stock" type="number" min="0" required value="${p?.stock??0}"></div>
- <div class="field full-field"><label>Product photos — maximum 6 (JPG, PNG or WEBP; 4 MB each)</label><input id="productPhotos" type="file" accept="image/png,image/jpeg,image/webp" multiple><div id="photoCount" class="form-note"></div><div id="photoPreview" class="photo-preview"></div></div></div>
+ <div class="field full-field"><label>Product photos — maximum 6 (JPG, PNG or WEBP; large photos are resized automatically)</label><input id="productPhotos" type="file" accept="image/png,image/jpeg,image/webp" multiple><div id="photoCount" class="form-note"></div><div id="photoPreview" class="photo-preview"></div></div></div>
  <p class="form-note">Add up to six photos per product. Select additional photos when editing to add them to the existing ones. Remove any photo using its × button. Set stock to 0 to show Out of Stock.</p><button class="btn btn-dark full">Save product</button></form>`;
  const preview=()=>{$("#photoCount").textContent=`${photoItems.length} of 6 photos selected`;$("#photoPreview").innerHTML=photoItems.map((item,i)=>`<div class="photo-preview-item"><img src="${esc(item.src)}" alt="Product photo ${i+1}"><button type="button" onclick="removeProductPhoto(${i})">×</button></div>`).join("")};
  window.removeProductPhoto=i=>{photoItems.splice(i,1);preview()};
  preview();
- $("#productPhotos").onchange=()=>{const files=[...$("#productPhotos").files];if(photoItems.length+files.length>6){toast(`You can add only ${6-photoItems.length} more photo(s).`);$("#productPhotos").value="";return}for(const file of files){if(file.size>4*1024*1024){toast(`${file.name} is larger than 4 MB.`);continue}photoItems.push({src:URL.createObjectURL(file),file,existing:false})}$("#productPhotos").value="";preview()};
+ $("#productPhotos").onchange=()=>{const files=[...$("#productPhotos").files];if(photoItems.length+files.length>6){toast(`You can add only ${6-photoItems.length} more photo(s).`);$("#productPhotos").value="";return}$("#productPhotos").value="";$("#photoCount").textContent="Preparing photos…";(async()=>{for(const original of files){if(original.size>25*1024*1024){toast(`${original.name} is larger than 25 MB.`);continue}const file=await compressImage(original);if(file.size>4*1024*1024){toast(`${original.name} is still too large after resizing.`);continue}photoItems.push({src:URL.createObjectURL(file),file,existing:false})}preview()})()};
  $("#productForm").onsubmit=async e=>{e.preventDefault();const f=e.target;try{
    const images=[];
-   for(const item of photoItems){if(item.existing){images.push(item.src)}else{const fd=new FormData();fd.append("file",item.file);const up=await api("/admin/upload",{method:"POST",body:fd});images.push(up.url)}}
+   const btn=f.querySelector("button.btn");btn.disabled=true;let n=0;
+   try{for(const item of photoItems){if(item.existing){images.push(item.src)}else{n++;btn.textContent=`Uploading photo ${n}…`;const fd=new FormData();fd.append("file",item.file);const up=await api("/admin/upload",{method:"POST",body:fd});images.push(up.url);item.existing=true;item.src=up.url}}}
+   finally{btn.disabled=false;btn.textContent="Save product"}
 
    const val=Object.fromEntries(new FormData(f));const data={...val,price:Number(val.price),sale_price:val.sale_price?Number(val.sale_price):null,stock:Number(val.stock),sizes:val.sizes.split(",").map(x=>x.trim()).filter(Boolean),colors:val.colors.split(",").map(x=>x.trim()).filter(Boolean),images,active:true};
    await api("/admin/products"+(id?"/"+id:""),{method:id?"PUT":"POST",body:JSON.stringify(data)});toast("Product saved.");loadProducts();adminProducts()
