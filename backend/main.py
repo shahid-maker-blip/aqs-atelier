@@ -30,9 +30,8 @@ if not SUPABASE_URL or not SUPABASE_SERVICE_ROLE_KEY:
 
 storage = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 
+# Same-origin deployments (e.g. Vercel serving both frontend and API) need no CORS entry.
 CORS_ORIGINS = [x.strip() for x in os.getenv("CORS_ORIGINS", "").split(",") if x.strip()]
-if not CORS_ORIGINS:
-    raise RuntimeError("CORS_ORIGINS must contain your Cloudflare Pages URL.")
 app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_credentials=False, allow_methods=["*"], allow_headers=["*"])
 
 def db():
@@ -237,8 +236,8 @@ async def upload_image(file: UploadFile = File(...), user=Depends(admin)):
     if ext not in {".jpg",".jpeg",".png",".webp"}:
         raise HTTPException(400, "Upload JPG, PNG or WEBP images only.")
     content = await file.read()
-    if len(content) > 5*1024*1024:
-        raise HTTPException(400, "Image must be smaller than 5 MB.")
+    if len(content) > 4*1024*1024:
+        raise HTTPException(400, "Image must be smaller than 4 MB.")
     name = f"{uuid.uuid4().hex}{ext}"
     content_type = file.content_type or ("image/jpeg" if ext in {".jpg",".jpeg"} else f"image/{ext[1:]}")
     try:
@@ -290,4 +289,6 @@ def set_order_status(oid: int, payload: dict, user=Depends(admin)):
         if not cur.rowcount: raise HTTPException(404,"Order not found.")
     return {"ok":True}
 
-app.mount("/", StaticFiles(directory=ROOT / "frontend", html=True), name="frontend")
+# Serve the storefront locally; on Vercel the static files are served by the CDN instead.
+if (ROOT / "frontend").is_dir() and not os.getenv("VERCEL"):
+    app.mount("/", StaticFiles(directory=ROOT / "frontend", html=True), name="frontend")

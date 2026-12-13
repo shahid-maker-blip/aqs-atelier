@@ -1,0 +1,5 @@
+.env
+*.db
+.venv
+__pycache__
+migrate_sqlite_to_supabase.py
