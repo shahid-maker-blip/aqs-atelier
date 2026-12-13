@@ -1,3 +1,3 @@
-// After deploying the API on Render, paste its public URL here.
-// Example: window.AQS_API_BASE = "https://aqs-atelier-api.onrender.com";
+// Leave empty when the API is served from the same Vercel project (/api/*).
+// Set a full URL only if the API is hosted somewhere else.
 window.AQS_API_BASE = "";
