@@ -111,6 +111,10 @@ def init():
         if not row:
             con.execute("INSERT INTO users(name,email,phone,password,role,created_at) VALUES(%s,%s,%s,%s,%s,%s)",
                         ("AQS Atelier Admin", ADMIN_EMAIL, "", pw_hash(ADMIN_PASSWORD), "admin", datetime.utcnow().isoformat()))
+        else:
+            # Keep the admin login in sync with ADMIN_EMAIL / ADMIN_PASSWORD from the hosting dashboard.
+            con.execute("UPDATE users SET password=%s, role='admin' WHERE id=%s",
+                        (pw_hash(ADMIN_PASSWORD), row["id"]))
         count = con.execute("SELECT COUNT(*) AS n FROM products").fetchone()["n"]
         if count == 0:
             samples = [
