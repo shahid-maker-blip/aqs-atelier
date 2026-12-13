@@ -4,12 +4,17 @@ from typing import Optional
 from fastapi import FastAPI, HTTPException, Depends, Header, UploadFile, File
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, EmailStr
 from dotenv import load_dotenv
 from datetime import datetime
-import psycopg
-from psycopg.rows import dict_row
-from supabase import create_client
+STARTUP_ERROR = ""
+try:
+    import psycopg
+    from psycopg.rows import dict_row
+    from supabase import create_client
+except Exception as exc:  # reported through /api/health instead of crashing
+    STARTUP_ERROR = f"Missing package: {type(exc).__name__}: {exc}"
 
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
@@ -23,12 +28,7 @@ SUPABASE_BUCKET = os.getenv("SUPABASE_BUCKET", "product-images")
 PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "").rstrip("/")
 app = FastAPI(title="AQS Atelier API")
 
-if not DATABASE_URL:
-    raise RuntimeError("DATABASE_URL is missing. Configure the Supabase PostgreSQL connection string.")
-if not SUPABASE_URL or not SUPABASE_SERVICE_ROLE_KEY:
-    raise RuntimeError("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required for product image storage.")
-
-storage = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+storage = None
 
 # Same-origin deployments (e.g. Vercel serving both frontend and API) need no CORS entry.
 CORS_ORIGINS = [x.strip() for x in os.getenv("CORS_ORIGINS", "").split(",") if x.strip()]
@@ -117,7 +117,45 @@ def init():
                 con.execute("INSERT INTO products(name,description,category,price,sale_price,sizes,colors,label,stock,image,created_at) VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                             (*x, datetime.utcnow().isoformat()))
 
-init()
+def _mask(text):
+    """Hide secrets before showing a setup error to the browser."""
+    text = str(text)
+    for secret in (DATABASE_URL, SUPABASE_SERVICE_ROLE_KEY, ADMIN_PASSWORD, SECRET):
+        if secret and len(secret) > 4:
+            text = text.replace(secret, "***")
+    try:
+        pw = DATABASE_URL.split("://", 1)[1].split("@", 1)[0].split(":", 1)[1]
+        if pw: text = text.replace(pw, "***")
+    except IndexError:
+        pass
+    return text[:400]
+
+def _setup():
+    global storage
+    missing = [k for k, v in {"DATABASE_URL": DATABASE_URL, "SUPABASE_URL": SUPABASE_URL,
+               "SUPABASE_SERVICE_ROLE_KEY": SUPABASE_SERVICE_ROLE_KEY}.items() if not v]
+    if missing:
+        raise RuntimeError("Environment variable(s) not set: " + ", ".join(missing))
+    stage = "Supabase storage client"
+    try:
+        storage = create_client(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+        stage = "Database connection"
+        init()
+    except Exception as exc:
+        raise RuntimeError(f"{stage} failed: {type(exc).__name__}: {exc}") from exc
+
+if not STARTUP_ERROR:
+    try:
+        _setup()
+    except Exception as exc:
+        STARTUP_ERROR = _mask(exc)
+        print("AQS Atelier startup error:", STARTUP_ERROR)
+
+@app.middleware("http")
+async def setup_guard(request, call_next):
+    if STARTUP_ERROR and request.url.path.startswith("/api") and request.url.path != "/api/health":
+        return JSONResponse({"detail": "Server setup error: " + STARTUP_ERROR}, status_code=503)
+    return await call_next(request)
 
 class Register(BaseModel):
     name: str
@@ -170,7 +208,10 @@ def product_dict(r):
     return d
 
 @app.get("/api/health")
-def health(): return {"status":"ok","store":"AQS Atelier"}
+def health():
+    if STARTUP_ERROR:
+        return JSONResponse({"status": "error", "problem": STARTUP_ERROR}, status_code=503)
+    return {"status":"ok","store":"AQS Atelier"}
 
 @app.post("/api/auth/register")
 def register(data: Register):
