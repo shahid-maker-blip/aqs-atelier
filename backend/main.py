@@ -18,6 +18,11 @@ except Exception as exc:  # reported through /api/health instead of crashing
 
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
+# Strip stray spaces/newlines that sneak in when values are copy-pasted into a dashboard.
+for _key in ("DATABASE_URL", "APP_SECRET", "ADMIN_EMAIL", "ADMIN_PASSWORD", "SUPABASE_URL",
+             "SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_BUCKET", "PUBLIC_BASE_URL", "CORS_ORIGINS"):
+    if os.getenv(_key) is not None:
+        os.environ[_key] = os.environ[_key].strip()
 DATABASE_URL = os.getenv("DATABASE_URL", "")
 SECRET = os.getenv("APP_SECRET", "CHANGE_THIS_SECRET_BEFORE_DEPLOYMENT")
 ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@aqsatelier.com").lower()
