@@ -130,7 +130,7 @@ def _mask(text):
             text = text.replace(secret, "***")
     try:
         pw = DATABASE_URL.split("://", 1)[1].split("@", 1)[0].split(":", 1)[1]
-        if pw: text = text.replace(pw, "***")
+        if len(pw) >= 4: text = text.replace(pw, "***")
     except IndexError:
         pass
     return text[:400]
